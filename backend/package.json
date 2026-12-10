@@ -2,7 +2,6 @@
   "name": "event-ticket-booking-backend",
   "version": "1.0.0",
   "description": "RESTful backend API for the Event Ticket Booking System TDD Kata",
-  "type": "module",
   "main": "src/server.js",
   "scripts": {
     "dev": "node --watch src/server.js",
