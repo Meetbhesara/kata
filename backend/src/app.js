@@ -1,5 +1,6 @@
 const express = require('express');
 const cors = require('cors');
+const { notFoundHandler, errorHandler } = require('./middleware/errorHandler');
 
 /**
  * Creates and configures the Express application instance.
@@ -18,6 +19,9 @@ function createApp() {
       service: 'event-ticket-booking-api',
     });
   });
+
+  app.use(notFoundHandler);
+  app.use(errorHandler);
 
   return app;
 }
