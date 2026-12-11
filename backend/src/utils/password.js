@@ -1,12 +1,14 @@
 const bcrypt = require('bcryptjs');
 
-const SALT_ROUNDS = 10;
+function getSaltRounds() {
+  return process.env.NODE_ENV === 'test' ? 4 : 10;
+}
 
 /**
  * Hashes a plain-text password using bcrypt.
  */
 async function hashPassword(plainPassword) {
-  return bcrypt.hash(plainPassword, SALT_ROUNDS);
+  return bcrypt.hash(plainPassword, getSaltRounds());
 }
 
 /**
