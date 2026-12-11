@@ -73,4 +73,112 @@ describe('eventService', () => {
       expect(events).toEqual(sampleEvents);
     });
   });
+
+  describe('searchEvents', () => {
+    it('validates filters and delegates to eventRepository.searchEvents', async () => {
+      const repo = createMockEventRepo({
+        searchEvents: jest.fn().mockResolvedValue([{ id: 3, name: 'Jazz Live' }]),
+      });
+      const service = createEventService({ eventRepository: repo });
+
+      const results = await service.searchEvents({ name: ' Jazz ', minPrice: '10' });
+
+      expect(repo.searchEvents).toHaveBeenCalledWith({
+        name: 'Jazz',
+        minPrice: 10,
+      });
+      expect(results).toEqual([{ id: 3, name: 'Jazz Live' }]);
+    });
+  });
+
+  describe('updateEvent', () => {
+    it('updates an existing event and preserves its own eventCode', async () => {
+      const existing = { id: 10, eventCode: 'EVT-10', name: 'Old Name' };
+      const repo = createMockEventRepo({
+        findById: jest.fn().mockResolvedValue(existing),
+        findByEventCode: jest.fn().mockResolvedValue(existing),
+        updateEvent: jest.fn().mockResolvedValue({ ...existing, name: 'New Name' }),
+      });
+      const service = createEventService({ eventRepository: repo });
+
+      const updated = await service.updateEvent(10, {
+        eventCode: 'EVT-10',
+        name: 'New Name',
+      });
+
+      expect(repo.updateEvent).toHaveBeenCalledWith(10, {
+        eventCode: 'EVT-10',
+        name: 'New Name',
+      });
+      expect(updated.name).toBe('New Name');
+    });
+
+    it('rejects updating eventCode to a code owned by a different event', async () => {
+      const repo = createMockEventRepo({
+        findById: jest.fn().mockResolvedValue({ id: 10, eventCode: 'EVT-10' }),
+        findByEventCode: jest.fn().mockResolvedValue({ id: 99, eventCode: 'EVT-99' }),
+      });
+      const service = createEventService({ eventRepository: repo });
+
+      await expect(
+        service.updateEvent(10, { eventCode: 'EVT-99' })
+      ).rejects.toMatchObject({
+        statusCode: 409,
+        message: 'Event code already exists',
+      });
+    });
+
+    it('throws 404 when updating a non-existent event', async () => {
+      const repo = createMockEventRepo();
+      const service = createEventService({ eventRepository: repo });
+
+      await expect(
+        service.updateEvent(404, { name: 'Missing' })
+      ).rejects.toMatchObject({ statusCode: 404 });
+    });
+  });
+
+  describe('deleteEvent', () => {
+    it('deletes an existing event and throws 404 if missing', async () => {
+      const repo = createMockEventRepo({
+        deleteEvent: jest.fn()
+          .mockResolvedValueOnce(true)
+          .mockResolvedValueOnce(false),
+      });
+      const service = createEventService({ eventRepository: repo });
+
+      await expect(service.deleteEvent(10)).resolves.toEqual({
+        message: 'Event deleted successfully',
+      });
+
+      await expect(service.deleteEvent(999)).rejects.toMatchObject({
+        statusCode: 404,
+      });
+    });
+  });
+
+  describe('addSeats', () => {
+    it('adds whole number of seats to an existing event', async () => {
+      const repo = createMockEventRepo({
+        addSeats: jest.fn().mockResolvedValue({ id: 1, seatsAvailable: 150 }),
+      });
+      const service = createEventService({ eventRepository: repo });
+
+      const updated = await service.addSeats(1, { seats: 50 });
+
+      expect(repo.addSeats).toHaveBeenCalledWith(1, 50);
+      expect(updated.seatsAvailable).toBe(150);
+    });
+
+    it('throws 404 if target event does not exist', async () => {
+      const repo = createMockEventRepo({
+        addSeats: jest.fn().mockResolvedValue(null),
+      });
+      const service = createEventService({ eventRepository: repo });
+
+      await expect(service.addSeats(999, { seats: 10 })).rejects.toMatchObject({
+        statusCode: 404,
+      });
+    });
+  });
 });
