@@ -19,6 +19,10 @@ function errorHandler(err, req, res, _next) {
     });
   }
 
+  if (process.env.NODE_ENV !== 'test') {
+    console.error('[Unhandled Error]', err);
+  }
+
   return res.status(500).json({
     error: 'Internal server error',
   });
