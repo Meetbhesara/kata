@@ -4,27 +4,40 @@ A full-stack **Event Ticket Booking System** built with **Node.js (Express, Comm
 
 ---
 
-## Features
+## Features & Architecture
 
+- **Clean Layered Backend (`routes -> controllers -> services -> repositories`)**
+  - Uses Node.js CommonJS (`require` / `module.exports`) and Dependency Injection (`createApp(deps)`), separating domain business logic from PostgreSQL persistence.
 - **Authentication & Role-Based Access Control**
-  - User registration (`POST /api/auth/register`) and login (`POST /api/auth/login`) with `bcryptjs` password hashing and JWT Bearer authentication.
-  - Protected endpoints distinguishing standard users (`user`) and administrators (`admin`).
-- **Event Management**
-  - List upcoming events (`GET /api/events`) and search/filter by name, venue, category, date range, and price range (`GET /api/events/search`).
-  - Admin-only event creation (`POST /api/events`), update (`PUT /api/events/:id`), deletion (`DELETE /api/events/:id`), and seat replenishment (`POST /api/events/:id/add-seats`) with unique `eventCode` enforcement.
-- **Transactional Ticket Bookings**
-  - Atomic ticket booking (`POST /api/events/:id/book`) with PostgreSQL row-level locking (`SELECT ... FOR UPDATE`), whole-number ticket validation, past-event prevention, and price snapshots.
-  - Personal bookings view (`GET /api/bookings/me`) and owner-only pre-event cancellation (`POST /api/bookings/:id/cancel`) that atomically restores seats.
-- **Single-Page Frontend (React + Tailwind CSS)**
-  - Responsive dashboard, search & multi-filter controls, booking modal with sold-out/started guards, "My Bookings" page, and Admin management UI.
+  - `POST /api/auth/register` & `POST /api/auth/login` with `bcryptjs` password hashing and JWT Bearer tokens.
+  - Middleware guards: `authenticate` (JWT required) and `authorizeAdmin` (`role === 'admin'`).
+- **Event Management & Search**
+  - Upcoming events listing (`GET /api/events`) and multi-filter search (`GET /api/events/search` by `name`, `venue`, `category`, `startDate`, `endDate`, `minPrice`, `maxPrice`).
+  - Admin-only event CRUD (`POST /api/events`, `PUT /api/events/:id`, `DELETE /api/events/:id`) and seat additions (`POST /api/events/:id/add-seats`) enforcing unique `eventCode`.
+- **Race-Condition-Safe Ticket Booking & Cancellation**
+  - Bookings (`POST /api/events/:id/book`) and cancellations (`POST /api/bookings/:id/cancel`) execute inside PostgreSQL `BEGIN ... COMMIT` transactions using **pessimistic row-level locking (`SELECT ... FOR UPDATE`)** plus `CHECK (seats_available >= 0)` database constraints.
+  - Prevents overselling under concurrent requests (even when the same user double-clicks or multiple users book simultaneously) and prevents double-cancellations.
+- **Minimal Desktop React SPA**
+  - Clean neutral Tailwind CSS interface: Sign In / Register, Upcoming Events table with search/filter bar, Booking Modal with disabled states for sold-out or started events, My Bookings page with eligible Cancel actions, and Admin Management dashboard.
 
 ---
 
-## Tech Stack
+## API Endpoints Reference
 
-- **Backend:** Node.js, Express (`require` / `module.exports`), PostgreSQL (`pg`), `bcryptjs`, `jsonwebtoken`, Jest, Supertest, ESLint
-- **Frontend:** React.js (Vite), React Router, Tailwind CSS, Vitest, React Testing Library, ESLint
-- **CI/CD:** GitHub Actions (`.github/workflows/ci.yml`) with a PostgreSQL 17 service container
+| Method | Endpoint | Access | Purpose |
+| --- | --- | --- | --- |
+| `GET` | `/api/health` | Public | API health status |
+| `POST` | `/api/auth/register` | Public | Register a new standard user |
+| `POST` | `/api/auth/login` | Public | Authenticate and receive JWT |
+| `GET` | `/api/events` | User / Admin | List all upcoming events |
+| `GET` | `/api/events/search` | User / Admin | Filter events by name, venue, category, date, price |
+| `POST` | `/api/events` | Admin only | Create a new event (unique `eventCode`) |
+| `PUT` | `/api/events/:id` | Admin only | Update event details |
+| `DELETE` | `/api/events/:id` | Admin only | Delete an event |
+| `POST` | `/api/events/:id/add-seats` | Admin only | Add seats (`{ "seats": 50 }`) |
+| `POST` | `/api/events/:id/book` | User / Admin | Book tickets (`{ "tickets": 2 }`) |
+| `GET` | `/api/bookings/me` | User / Admin | View logged-in user's bookings |
+| `POST` | `/api/bookings/:id/cancel` | Owner only | Cancel confirmed booking before event starts |
 
 ---
 
@@ -35,7 +48,7 @@ A full-stack **Event Ticket Booking System** built with **Node.js (Express, Comm
 - PostgreSQL `>= 15` (running locally on port `5432`)
 
 ### 1. Database Setup
-Create two PostgreSQL databases (one for development, one for tests):
+Create two PostgreSQL databases (one for development, one for integration tests):
 ```sql
 CREATE DATABASE event_booking;
 CREATE DATABASE event_booking_test;
@@ -45,13 +58,14 @@ CREATE DATABASE event_booking_test;
 ```bash
 cd backend
 cp .env.example .env
-# Edit .env and set your PostgreSQL DATABASE_URL and JWT_SECRET
+# Edit .env with your local PostgreSQL DATABASE_URL / TEST_DATABASE_URL and JWT_SECRET
 npm install
 npm run db:migrate
 npm run db:seed
 npm run dev
 ```
-The API runs on `http://localhost:5000`.
+- API base URL: `http://localhost:5000`
+- Default seeded admin credentials (configured in `.env.example`): `admin@eventhub.local` / `Admin@123`
 
 ### 3. Frontend Setup
 ```bash
@@ -59,22 +73,21 @@ cd frontend
 npm install
 npm run dev
 ```
-The React SPA runs on `http://localhost:5173` and proxies `/api` requests to `http://localhost:5000`.
+- React SPA URL: `http://localhost:5173` (Vite proxies `/api` to `http://localhost:5000`)
 
-### 4. Running Tests & Linting
-```bash
-# Backend unit & integration tests + coverage
-cd backend
-npm test
-npm run test:coverage
-npm run lint
+---
 
-# Frontend tests, lint & production build
-cd frontend
-npm test
-npm run lint
-npm run build
-```
+## Test Report & CI
+
+See [TEST_REPORT.md](TEST_REPORT.md) for the full test and coverage summary (`63` backend unit/HTTP tests + PostgreSQL concurrency integration suite + `15` frontend tests, all passing ESLint and production build checks).
+
+CI runs automatically on every push and pull request to `main` via [.github/workflows/ci.yml](.github/workflows/ci.yml) using a `postgres:17` service container.
+
+### Application Views (Desktop UI)
+1. **Sign In & Register:** Clean centered forms with validation and error alerts.
+2. **Upcoming Events Dashboard:** Search/filter panel (`name`, `venue`, `category`, `date range`, `price range`), availability badges (`N left`, `Sold Out`, `Started`), and `Book` modal with live price preview.
+3. **My Bookings:** Reservation history showing event details, ticket count, price snapshot, status (`confirmed` / `cancelled`), and `Cancel` action for eligible upcoming bookings.
+4. **Admin Panel:** Event creation/update form, inline `Add Seats` controls, and delete actions.
 
 ---
 
@@ -84,11 +97,11 @@ npm run build
 - **Antigravity (Google Deepmind AI Coding Assistant)**
 
 ### How I Used AI
-- **Planning & Architecture:** Used AI to review the TDD Kata specification, design the PostgreSQL relational schema (`users`, `events`, `bookings`), and structure the backend cleanly into `routes -> controllers -> services -> repositories` following SOLID principles.
-- **Test-Driven Development (Red–Green–Refactor):** Used AI to draft failing unit and Supertest specifications first (`RED`), implement minimal passing code (`GREEN`), and refactor shared validators/helpers (`REFACTOR`) across small, atomic commits.
-- **CI/CD & Documentation:** Used AI to configure `.github/workflows/ci.yml` (PostgreSQL 17 service container, linting, test coverage, and frontend build) and draft local setup documentation.
-- **Co-Authorship & Raw Transcripts:** Every commit created with AI assistance honestly documents what the AI contributed and includes the `Co-authored-by: Antigravity <AI@users.noreply.github.com>` trailer. Unedited AI conversation transcripts are preserved in the `prompts/` directory.
+- **Architecture & Database Concurrency:** Used AI to review the TDD Kata specification, design the relational schema (`users`, `events`, `bookings`), and implement pessimistic row locking (`SELECT ... FOR UPDATE`) inside PostgreSQL transactions to prevent double-booking and double-cancellation race conditions.
+- **Strict TDD (Red–Green–Refactor):** Used AI step-by-step to write failing unit, Supertest HTTP, and React Testing Library tests first (`RED`), implement minimal passing code (`GREEN`), and extract shared validators/utilities (`REFACTOR`) across atomic commits.
+- **Frontend & CI Pipeline:** Used AI to build the clean desktop React + Tailwind CSS pages (`LoginPage`, `RegisterPage`, `EventsPage`, `MyBookingsPage`, `AdminPage`) and configure `.github/workflows/ci.yml`.
+- **Co-Authorship & Raw Transcripts:** Every AI-assisted commit includes an honest description of AI assistance and the `Co-authored-by: Antigravity <AI@users.noreply.github.com>` trailer. The unedited AI session transcript is preserved in [prompts/antigravity-session.jsonl](prompts/antigravity-session.jsonl).
 
 ### Reflection on Workflow Impact
-- Working in strict Red–Green–Refactor increments with AI kept each change small, testable, and easy to verify line by line.
-- Reviewing every generated function, SQL query, and React component ensured I understand the exact syntax, error handling, and transaction boundaries rather than treating AI output as a black box.
+- Building one small slice at a time in Red–Green–Refactor commits prevented large unverified dumps of code and made every module easy to inspect and explain line by line.
+- Discussing design trade-offs (such as CommonJS `require` syntax, Dependency Injection for testability, and `SELECT ... FOR UPDATE` vs optimistic locking) strengthened my understanding of the underlying systems.
