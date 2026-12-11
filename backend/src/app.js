@@ -2,12 +2,16 @@ const express = require('express');
 const cors = require('cors');
 const { createUserRepository } = require('./repositories/userRepository');
 const { createEventRepository } = require('./repositories/eventRepository');
+const { createBookingRepository } = require('./repositories/bookingRepository');
 const { createAuthService } = require('./services/authService');
 const { createEventService } = require('./services/eventService');
+const { createBookingService } = require('./services/bookingService');
 const { createAuthController } = require('./controllers/authController');
 const { createEventController } = require('./controllers/eventController');
+const { createBookingController } = require('./controllers/bookingController');
 const { createAuthRouter } = require('./routes/authRoutes');
 const { createEventRouter } = require('./routes/eventRoutes');
+const { createBookingRouter } = require('./routes/bookingRoutes');
 const { notFoundHandler, errorHandler } = require('./middleware/errorHandler');
 
 /**
@@ -36,8 +40,13 @@ function createApp(deps = {}) {
   const eventService = deps.eventService || createEventService({ eventRepository });
   const eventController = createEventController(eventService);
 
+  const bookingRepository = deps.bookingRepository || createBookingRepository();
+  const bookingService = deps.bookingService || createBookingService({ bookingRepository });
+  const bookingController = createBookingController(bookingService);
+
   app.use('/api/auth', createAuthRouter(authController));
-  app.use('/api/events', createEventRouter(eventController));
+  app.use('/api/events', createEventRouter(eventController, bookingController));
+  app.use('/api/bookings', createBookingRouter(bookingController));
 
   app.use(notFoundHandler);
   app.use(errorHandler);
