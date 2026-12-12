@@ -1,4 +1,5 @@
 const { getDatabaseUrl, runMigrations } = require('../../src/db/migrate');
+const { getPoolConfig } = require('../../src/db/pool');
 
 describe('Database configuration and migrations', () => {
   const originalEnv = process.env;
@@ -46,5 +47,25 @@ describe('Database configuration and migrations', () => {
     expect(executedSql).toContain('CREATE TABLE IF NOT EXISTS users');
     expect(executedSql).toContain('CREATE TABLE IF NOT EXISTS events');
     expect(executedSql).toContain('CREATE TABLE IF NOT EXISTS bookings');
+  });
+
+  it('enables SSL for remote production PostgreSQL connections', () => {
+    process.env.NODE_ENV = 'production';
+    process.env.DATABASE_URL = 'postgresql://user:pass@dpg-xyz.oregon-postgres.render.com/db';
+
+    expect(getPoolConfig()).toEqual({
+      connectionString: 'postgresql://user:pass@dpg-xyz.oregon-postgres.render.com/db',
+      ssl: { rejectUnauthorized: false },
+    });
+  });
+
+  it('disables SSL for localhost connections unless DATABASE_SSL is true', () => {
+    process.env.NODE_ENV = 'production';
+    process.env.DATABASE_URL = 'postgresql://postgres:pass@localhost:5432/event_booking';
+    delete process.env.DATABASE_SSL;
+
+    expect(getPoolConfig()).toEqual({
+      connectionString: 'postgresql://postgres:pass@localhost:5432/event_booking',
+    });
   });
 });
