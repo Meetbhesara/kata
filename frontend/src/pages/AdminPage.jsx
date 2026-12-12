@@ -20,6 +20,20 @@ function toDateTimeLocalValue(isoString) {
   return new Date(date.getTime() - offsetMs).toISOString().slice(0, 16);
 }
 
+function generateEventCodePreview(category = 'concert') {
+  const prefix =
+    String(category || 'EVT')
+      .replace(/[^a-zA-Z0-9]/g, '')
+      .slice(0, 3)
+      .toUpperCase() || 'EVT';
+  const bytes = new Uint8Array(3);
+  globalThis.crypto.getRandomValues(bytes);
+  const suffix = Array.from(bytes, (b) => b.toString(16).padStart(2, '0'))
+    .join('')
+    .toUpperCase();
+  return `EVT-${prefix}-${suffix}`;
+}
+
 export default function AdminPage() {
   const { token } = useAuth();
   const [events, setEvents] = useState([]);
@@ -76,8 +90,9 @@ export default function AdminPage() {
     setError('');
     setNotice('');
 
+    const trimmedCode = form.eventCode.trim();
     const payload = {
-      eventCode: form.eventCode,
+      ...(trimmedCode ? { eventCode: trimmedCode } : {}),
       name: form.name,
       venue: form.venue,
       category: form.category,
@@ -201,15 +216,23 @@ export default function AdminPage() {
             <label htmlFor="admin-code" className="block text-xs font-medium text-slate-600 mb-1">
               Event Code
             </label>
-            <input
-              id="admin-code"
-              type="text"
-              required
-              value={form.eventCode}
-              onChange={(e) => updateField('eventCode', e.target.value)}
-              placeholder="EVT-2027"
-              className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm focus:border-slate-900 focus:outline-none"
-            />
+            <div className="flex gap-1.5">
+              <input
+                id="admin-code"
+                type="text"
+                value={form.eventCode}
+                onChange={(e) => updateField('eventCode', e.target.value)}
+                placeholder="Auto-generated if blank"
+                className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm focus:border-slate-900 focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => updateField('eventCode', generateEventCodePreview(form.category))}
+                className="shrink-0 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Auto
+              </button>
+            </div>
           </div>
 
           <div>
