@@ -65,6 +65,60 @@ describe('AdminPage', () => {
     expect(await screen.findByText('Craft Conf')).toBeInTheDocument();
   });
 
+  it('auto-generates event code when clicked or allows submitting without typing one', async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ events: [] }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          id: 11,
+          eventCode: 'EVT-CON-123ABC',
+          name: 'Auto Event',
+          venue: 'Main Stage',
+          category: 'concert',
+          dateTime: '2027-11-12T18:00:00.000Z',
+          ticketPrice: 40,
+          seatsAvailable: 80,
+        }),
+      });
+
+    render(
+      <MemoryRouter>
+        <AuthProvider initialSession={adminSession}>
+          <AdminPage />
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await screen.findByText(/no events found/i);
+
+    await user.click(screen.getByRole('button', { name: /^auto$/i }));
+    const codeInput = screen.getByLabelText(/event code/i);
+    expect(codeInput.value).toMatch(/^EVT-CON-[A-Z0-9]{6}$/);
+
+    await user.clear(codeInput);
+    await user.type(screen.getByLabelText(/event name/i), 'Auto Event');
+    await user.type(screen.getByLabelText(/venue/i), 'Main Stage');
+    await user.type(screen.getByLabelText(/date & time/i), '2027-11-12T18:00');
+    await user.type(screen.getByLabelText(/ticket price/i), '40');
+    await user.type(screen.getByLabelText(/seats available/i), '80');
+
+    await user.click(screen.getByRole('button', { name: /create event/i }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/events',
+        expect.objectContaining({ method: 'POST' })
+      );
+    });
+    expect(await screen.findByText('EVT-CON-123ABC')).toBeInTheDocument();
+  });
+
   it('adds seats, edits, and deletes an existing event', async () => {
     const user = userEvent.setup();
     const existingEvent = {
