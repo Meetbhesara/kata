@@ -79,9 +79,14 @@ npm run dev
 
 ## Test Report & CI
 
-See [TEST_REPORT.md](TEST_REPORT.md) for the full test and coverage summary (`63` backend unit/HTTP tests + PostgreSQL concurrency integration suite + `15` frontend tests, all passing ESLint and production build checks).
+See [TEST_REPORT.md](TEST_REPORT.md) for the full test and coverage summary (`66` backend unit/HTTP tests + `3` PostgreSQL concurrency integration tests + `16` frontend tests, all passing ESLint and production build checks).
 
 CI runs automatically on every push and pull request to `main` via [.github/workflows/ci.yml](.github/workflows/ci.yml) using a `postgres:17` service container.
+
+### Deployment (Vercel + Render + Cloud PostgreSQL)
+- **Database:** Render PostgreSQL / Neon (`pool.js` automatically enables SSL for external domain hosts and supports Render internal non-SSL hostnames).
+- **Backend (Render):** Root directory `backend`, Build `npm install`, Start `npm run db:migrate && npm run db:seed && npm start`, with `NODE_ENV=production`, `DATABASE_URL`, `JWT_SECRET`, and admin seed env vars.
+- **Frontend (Vercel):** Root directory `frontend`, Framework `Vite`, SPA rewrite configured in `frontend/vercel.json`, and Config env var `VITE_API_BASE_URL` pointing to the deployed Render API (`/api`).
 
 ### Application Views (Desktop UI)
 1. **Sign In & Register:** Clean centered forms with validation and error alerts.

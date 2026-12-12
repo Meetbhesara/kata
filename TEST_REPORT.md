@@ -4,7 +4,7 @@
 
 | Suite | Command | Result | Details |
 | --- | --- | --- | --- |
-| Backend Unit, HTTP & PostgreSQL Integration Tests | `cd backend && npm run test:coverage` | **Passed** | `14` suites / `67` tests passed (`13` unit/HTTP suites + `1` live PostgreSQL concurrency & E2E integration suite) |
+| Backend Unit, HTTP & PostgreSQL Integration Tests | `cd backend && npm run test:coverage` | **Passed** | `14` suites / `69` tests passed (`13` unit/HTTP suites / `66` tests + `1` PostgreSQL concurrency & E2E integration suite / `3` tests) |
 | Backend Linter | `cd backend && npm run lint` | **Passed** | `0` errors, `0` warnings |
 | Frontend Component & Page Tests | `cd frontend && npm test` | **Passed** | `6` test files / `16` tests passed |
 | Frontend Linter | `cd frontend && npm run lint` | **Passed** | `0` errors, `0` warnings |
