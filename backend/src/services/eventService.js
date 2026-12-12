@@ -1,4 +1,5 @@
 const { AppError } = require('../utils/AppError');
+const { generateEventCode } = require('../utils/eventCode');
 const {
   validateCreateEventInput,
   validateUpdateEventInput,
@@ -17,9 +18,24 @@ function createEventService({ eventRepository }) {
     }
   }
 
+  async function generateUniqueEventCode(category) {
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const candidate = generateEventCode(category);
+      const existing = await eventRepository.findByEventCode(candidate);
+      if (!existing) {
+        return candidate;
+      }
+    }
+    throw new AppError('Unable to generate unique event code', 500);
+  }
+
   async function createEvent(payload) {
     const data = validateCreateEventInput(payload);
-    await ensureUniqueEventCode(data.eventCode);
+    if (data.eventCode) {
+      await ensureUniqueEventCode(data.eventCode);
+    } else {
+      data.eventCode = await generateUniqueEventCode(data.category);
+    }
     return eventRepository.createEvent(data);
   }
 

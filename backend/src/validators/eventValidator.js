@@ -8,6 +8,12 @@ function requireNonEmptyString(value, fieldLabel) {
   return trimmed;
 }
 
+function optionalTrimmedString(value) {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return trimmed || null;
+}
+
 function requireValidDateIso(value, fieldLabel) {
   if (!value) {
     throw new AppError(`Valid ${fieldLabel} is required`, 400);
@@ -46,7 +52,7 @@ function requireWholeNumber(value, fieldLabel, min = 0) {
  */
 function validateCreateEventInput(payload = {}) {
   return {
-    eventCode: requireNonEmptyString(payload.eventCode, 'Event code'),
+    eventCode: optionalTrimmedString(payload.eventCode),
     name: requireNonEmptyString(payload.name, 'Event name'),
     venue: requireNonEmptyString(payload.venue, 'Venue'),
     category: requireNonEmptyString(payload.category, 'Category'),
