@@ -21,18 +21,32 @@ function getDatabaseUrl() {
   return url;
 }
 
+function parseHostname(connectionString) {
+  try {
+    return new URL(connectionString).hostname;
+  } catch {
+    return '';
+  }
+}
+
 /**
- * Builds pg Pool configuration, enabling SSL automatically for remote
- * production PostgreSQL hosts (Render, Neon, Supabase) while keeping
- * localhost connections non-SSL by default.
+ * Builds pg Pool configuration.
+ * Enables SSL automatically for external production hosts (with a domain dot,
+ * e.g. Render External, Neon, Supabase) while keeping localhost and
+ * Render internal hostnames (e.g. dpg-xxx-a) non-SSL unless DATABASE_SSL=true.
  */
 function getPoolConfig() {
   const connectionString = getDatabaseUrl();
-  const isLocalhost =
-    connectionString.includes('localhost') || connectionString.includes('127.0.0.1');
+  if (process.env.DATABASE_SSL === 'false') {
+    return { connectionString };
+  }
+
+  const hostname = parseHostname(connectionString);
+  const isLocalhost = hostname === 'localhost' || hostname === '127.0.0.1';
+  const isExternalHost = hostname.includes('.') && !isLocalhost;
   const useSsl =
     process.env.DATABASE_SSL === 'true' ||
-    (process.env.NODE_ENV === 'production' && !isLocalhost);
+    (process.env.NODE_ENV === 'production' && isExternalHost);
 
   return useSsl
     ? { connectionString, ssl: { rejectUnauthorized: false } }

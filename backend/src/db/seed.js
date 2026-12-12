@@ -42,7 +42,10 @@ if (require.main === module) {
       await closePool();
     })
     .catch(async (err) => {
-      console.error('Admin seed failed:', err.message);
+      console.error('Admin seed failed:', err.message || err.code || err);
+      if (Array.isArray(err.errors)) {
+        err.errors.forEach((inner) => console.error(' - Detail:', inner.message || inner.code || inner));
+      }
       await closePool();
       process.exit(1);
     });

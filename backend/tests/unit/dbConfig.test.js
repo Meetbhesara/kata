@@ -59,13 +59,18 @@ describe('Database configuration and migrations', () => {
     });
   });
 
-  it('disables SSL for localhost connections unless DATABASE_SSL is true', () => {
+  it('disables SSL for localhost and Render internal hostnames unless DATABASE_SSL is true', () => {
     process.env.NODE_ENV = 'production';
-    process.env.DATABASE_URL = 'postgresql://postgres:pass@localhost:5432/event_booking';
     delete process.env.DATABASE_SSL;
 
+    process.env.DATABASE_URL = 'postgresql://postgres:pass@localhost:5432/event_booking';
     expect(getPoolConfig()).toEqual({
       connectionString: 'postgresql://postgres:pass@localhost:5432/event_booking',
+    });
+
+    process.env.DATABASE_URL = 'postgresql://user:pass@dpg-xyz-a/eventhub_db';
+    expect(getPoolConfig()).toEqual({
+      connectionString: 'postgresql://user:pass@dpg-xyz-a/eventhub_db',
     });
   });
 });

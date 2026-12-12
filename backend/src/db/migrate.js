@@ -20,7 +20,10 @@ if (require.main === module) {
       await closePool();
     })
     .catch(async (err) => {
-      console.error('Migration failed:', err.message);
+      console.error('Migration failed:', err.message || err.code || err);
+      if (Array.isArray(err.errors)) {
+        err.errors.forEach((inner) => console.error(' - Detail:', inner.message || inner.code || inner));
+      }
       await closePool();
       process.exit(1);
     });
