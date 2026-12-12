@@ -22,14 +22,30 @@ function getDatabaseUrl() {
 }
 
 /**
+ * Builds pg Pool configuration, enabling SSL automatically for remote
+ * production PostgreSQL hosts (Render, Neon, Supabase) while keeping
+ * localhost connections non-SSL by default.
+ */
+function getPoolConfig() {
+  const connectionString = getDatabaseUrl();
+  const isLocalhost =
+    connectionString.includes('localhost') || connectionString.includes('127.0.0.1');
+  const useSsl =
+    process.env.DATABASE_SSL === 'true' ||
+    (process.env.NODE_ENV === 'production' && !isLocalhost);
+
+  return useSsl
+    ? { connectionString, ssl: { rejectUnauthorized: false } }
+    : { connectionString };
+}
+
+/**
  * Returns a shared pg Pool instance (lazy-initialized so unit tests
  * that do not touch PostgreSQL can load modules without needing env vars).
  */
 function getPool() {
   if (!sharedPool) {
-    sharedPool = new Pool({
-      connectionString: getDatabaseUrl(),
-    });
+    sharedPool = new Pool(getPoolConfig());
   }
   return sharedPool;
 }
@@ -46,6 +62,7 @@ async function closePool() {
 
 module.exports = {
   getDatabaseUrl,
+  getPoolConfig,
   getPool,
   closePool,
 };
