@@ -36,6 +36,28 @@ describe('eventService', () => {
       expect(created.eventCode).toBe('CONF-2027');
     });
 
+    it('auto-generates a unique eventCode when omitted and retries on collision', async () => {
+      const repo = createMockEventRepo({
+        findByEventCode: jest
+          .fn()
+          .mockResolvedValueOnce({ id: 99, eventCode: 'COLLISION' })
+          .mockResolvedValueOnce(null),
+      });
+      const service = createEventService({ eventRepository: repo });
+
+      const created = await service.createEvent({
+        name: 'Auto Code Concert',
+        venue: 'City Hall',
+        category: 'concert',
+        dateTime: '2027-06-15T10:00:00.000Z',
+        ticketPrice: 50,
+        seatsAvailable: 100,
+      });
+
+      expect(repo.findByEventCode).toHaveBeenCalledTimes(2);
+      expect(created.eventCode).toMatch(/^EVT-CON-[A-F0-9]{6}$/);
+    });
+
     it('rejects duplicate eventCode with 409 Conflict', async () => {
       const repo = createMockEventRepo({
         findByEventCode: jest.fn().mockResolvedValue({ id: 5, eventCode: 'CONF-2027' }),

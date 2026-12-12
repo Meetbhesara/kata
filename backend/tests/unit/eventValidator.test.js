@@ -31,10 +31,12 @@ describe('eventValidator', () => {
       });
     });
 
-    it('rejects missing required fields with 400 AppError', () => {
-      expect(() =>
-        validateCreateEventInput({ ...validPayload, eventCode: '  ' })
-      ).toThrow(/event code is required/i);
+    it('returns null eventCode when omitted or blank so service can auto-generate it', () => {
+      const omitted = validateCreateEventInput({ ...validPayload, eventCode: undefined });
+      const blank = validateCreateEventInput({ ...validPayload, eventCode: '   ' });
+
+      expect(omitted.eventCode).toBeNull();
+      expect(blank.eventCode).toBeNull();
 
       expect(() =>
         validateCreateEventInput({ ...validPayload, name: '' })
